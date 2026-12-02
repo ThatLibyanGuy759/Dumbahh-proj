@@ -6,6 +6,7 @@ import {
   PenLine,
   BookOpen,
   Scale,
+  LayoutGrid,
   FileBarChart,
   Landmark,
   PanelLeftClose,
@@ -23,6 +24,7 @@ const navItems = [
   { to: "/journal-entries", label: "Journal Entries & Feeder", icon: PenLine },
   { to: "/ledger", label: "General Ledger", icon: BookOpen },
   { to: "/trial-balance", label: "Trial Balance", icon: Scale },
+  { to: "/worksheet", label: "Accounting Worksheet", icon: LayoutGrid },
   { to: "/reports", label: "Financial Statements", icon: FileBarChart },
   { to: "/reconciliation", label: "Bank Reconciliation", icon: Landmark },
 ];

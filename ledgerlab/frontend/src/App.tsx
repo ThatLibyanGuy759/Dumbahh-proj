@@ -11,6 +11,7 @@ const AccountsPage = lazy(() => import("@/pages/AccountsPage"));
 const JournalEntriesPage = lazy(() => import("@/pages/JournalEntriesPage"));
 const LedgerPage = lazy(() => import("@/pages/LedgerPage"));
 const TrialBalancePage = lazy(() => import("@/pages/TrialBalancePage"));
+const WorksheetPage = lazy(() => import("@/pages/WorksheetPage"));
 const ReportsPage = lazy(() => import("@/pages/ReportsPage"));
 const ReconciliationPage = lazy(() => import("@/pages/ReconciliationPage"));
 
@@ -87,6 +88,10 @@ export default function App() {
           <Route
             path="/trial-balance"
             element={<SafeLazy factory={TrialBalancePage} title="Trial Balance Generator" />}
+          />
+          <Route
+            path="/worksheet"
+            element={<SafeLazy factory={WorksheetPage} title="Accounting Worksheet" />}
           />
           <Route
             path="/reports"
