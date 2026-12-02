@@ -292,7 +292,7 @@ export default function AssignmentPage() {
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-gray-100 pt-3">
           <p className="text-xs text-gray-500">
-            Excel workbook: General Journal, General Ledger, Trial Balance, Income Statement and Balance Sheet —
+            Excel workbook: General Journal, General Ledger, Trial Balance, Worksheet, Income Statement and Balance Sheet —
             formatted, cross-referenced, editable here and downloadable as .xlsx.
           </p>
           <WorkbookActions />

@@ -9,11 +9,22 @@ import { useAssignmentScope } from "@/lib/assignmentScope";
  * Get the generated accounting workbook for the current scope. If one already exists the user
  * chooses between regenerating it from the latest entries (replacing in-app edits) or keeping it.
  */
-async function getOrGenerateWorkbook(assignmentId?: number) {
+async function getOrGenerateWorkbook(assignmentId?: number, requiredSheet?: string) {
   try {
     return await workbooksApi.generateAccounting(assignmentId ?? null, false);
   } catch (err: any) {
     if (err.status !== 409) throw err;
+    const hasRequiredSheet = !requiredSheet ||
+      err.existing?.sheets?.some((existingSheet: { name: string }) => existingSheet.name === requiredSheet);
+    if (!hasRequiredSheet) {
+      const regenerate = confirm(
+        `The existing accounting workbook does not include the ${requiredSheet} sheet.\n\n` +
+          "OK = Regenerate it with the worksheet (replaces any edits made in the spreadsheet)\n" +
+          "Cancel = Keep the existing workbook"
+      );
+      if (regenerate) return await workbooksApi.generateAccounting(assignmentId ?? null, true);
+      throw new Error(`The existing workbook does not include the ${requiredSheet} sheet.`);
+    }
     const regenerate = confirm(
       "An accounting workbook already exists for this project.\n\n" +
         "OK = Regenerate it from the current accounts and journal entries (replaces any edits made in the spreadsheet)\n" +
@@ -31,7 +42,7 @@ export default function WorkbookActions({ sheet, className = "" }: { sheet?: str
   const handleOpen = async () => {
     setBusy("open");
     try {
-      const wb = await getOrGenerateWorkbook(assignmentId);
+      const wb = await getOrGenerateWorkbook(assignmentId, sheet);
       navigate(`/workbook/${wb.id}${sheet ? `?sheet=${encodeURIComponent(sheet)}` : ""}`);
     } catch (err: any) {
       alert(err.message || "Failed to generate workbook");
@@ -43,7 +54,7 @@ export default function WorkbookActions({ sheet, className = "" }: { sheet?: str
   const handleDownload = async () => {
     setBusy("download");
     try {
-      const wb = await getOrGenerateWorkbook(assignmentId);
+      const wb = await getOrGenerateWorkbook(assignmentId, sheet);
       const res = await fetch(workbooksApi.exportUrl(wb.id));
       if (!res.ok) throw new Error(res.statusText);
       const disposition = res.headers.get("Content-Disposition") || "";
@@ -62,7 +73,7 @@ export default function WorkbookActions({ sheet, className = "" }: { sheet?: str
         onClick={handleOpen}
         disabled={busy !== null}
         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-60"
-        title="Open the formatted General Journal, Ledger, Trial Balance and Statements as an editable spreadsheet"
+        title="Open the formatted accounting workbook as an editable spreadsheet"
       >
         {busy === "open" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
         Open as Spreadsheet
@@ -71,7 +82,7 @@ export default function WorkbookActions({ sheet, className = "" }: { sheet?: str
         onClick={handleDownload}
         disabled={busy !== null}
         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition cursor-pointer disabled:opacity-60"
-        title="Download all five sheets as a formatted Excel workbook (.xlsx)"
+        title="Download the accounting workbook as a formatted Excel workbook (.xlsx)"
       >
         {busy === "download" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
         Download Excel

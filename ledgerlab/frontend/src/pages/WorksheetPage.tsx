@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, LayoutGrid, Printer, RefreshCw } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import WorkbookActions from "@/components/WorkbookActions";
 import { reportsApi } from "@/lib/api";
 import { AssignmentScopeBanner, useAssignmentScope } from "@/lib/assignmentScope";
 import { formatCurrency } from "@/lib/utils";
@@ -192,6 +193,7 @@ export default function WorksheetPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <WorkbookActions sheet="Worksheet" />
           <button
             onClick={() => {
               setLoading(true);

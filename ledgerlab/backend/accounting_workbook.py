@@ -1,12 +1,13 @@
 """
 Builds a formatted, cross-referenced accounting workbook (General Journal, General Ledger,
-Trial Balance, Income Statement, Balance Sheet) for one assignment (or the global workspace).
+Trial Balance, Worksheet, Income Statement, Balance Sheet) for one assignment (or the global workspace).
 
 Cross-sheet references (real formulas, so edits flow through):
   - General Journal  P.R. column = ledger account number
   - General Ledger   P.R. = "J1"; Debit/Credit = formulas pointing at the journal amount cells;
                      Balance = running formula; DR/CR = formula
   - Trial Balance    Debit/Credit = formulas on each ledger account's final balance cell
+  - Worksheet        Trial Balance amounts flow to the statement columns; net income balances them
   - Income Statement amounts = formulas on Trial Balance cells
   - Balance Sheet    amounts = formulas on Trial Balance cells; Net Income from Income Statement
 """
@@ -21,6 +22,7 @@ GENERATED_MARKER = "generated:accounting"
 SHEET_JOURNAL = "General Journal"
 SHEET_LEDGER = "General Ledger"
 SHEET_TB = "Trial Balance"
+SHEET_WORKSHEET = "Worksheet"
 SHEET_IS = "Income Statement"
 SHEET_BS = "Balance Sheet"
 
@@ -294,12 +296,12 @@ def build_workbook_data(assignment_id=None):
     tb.style_row(r, P["body"])
     sheets.append(tb)
 
+    used = [a for a in accounts if a.id in tb_rows]
+
     def tb_amount(acc):
         row = tb_rows[acc.id]
         b, c = xref(SHEET_TB, row, 1), xref(SHEET_TB, row, 2)
         return f"={b}-{c}" if _debit_based(acc) else f"={c}-{b}"
-
-    used = [a for a in accounts if a.id in tb_rows]
 
     # ================= INCOME STATEMENT =================
     inc = SheetBuilder(SHEET_IS, [250, 120, 120])
@@ -342,6 +344,81 @@ def build_workbook_data(assignment_id=None):
     inc.style_row(r, P["body"])
     sheets.append(inc)
     net_income_ref = xref(SHEET_IS, ni_row, 2)
+
+    # ================= WORKSHEET =================
+    worksheet = SheetBuilder(SHEET_WORKSHEET, [42, 250, 80, 120, 120, 120, 120, 120, 120])
+    worksheet_title = [company, "Worksheet", f"For the year ended {_long_date(period_end)}"]
+    for i, text in enumerate(worksheet_title):
+        worksheet.set(i, 0, text, font_bold=True, font_size=14 if i == 0 else 12, text_align="center")
+        worksheet.merge(i, 0, 1, worksheet.ncols)
+        worksheet.style_row(i, BLUE["title"])
+    worksheet.set(3, 0, "#", font_bold=True, text_align="center")
+    worksheet.merge(3, 0, 2, 1)
+    worksheet.set(3, 1, "Account Title", font_bold=True, text_align="center")
+    worksheet.merge(3, 1, 2, 1)
+    worksheet.set(3, 2, "Acc. No.", font_bold=True, text_align="center")
+    worksheet.merge(3, 2, 2, 1)
+    for col, title in [(3, "Trial Balance"), (5, "Income Statement"), (7, "Balance Sheet")]:
+        worksheet.set(3, col, title, font_bold=True, text_align="center")
+        worksheet.merge(3, col, 1, 2)
+    for col, title in enumerate(["Debit", "Credit"] * 3, start=3):
+        worksheet.set(4, col, title, font_bold=True, text_align="center")
+    for row in (3, 4):
+        worksheet.style_row(row, BLUE["header"])
+        for col in range(worksheet.ncols):
+            worksheet.add_border(row, col, "bottom:thin")
+
+    r = 5
+    for index, acc in enumerate(used, start=1):
+        tb_row = tb_rows[acc.id]
+        worksheet.set(r, 0, str(index), text_align="center")
+        worksheet.set(r, 1, acc.name)
+        worksheet.set(r, 2, acc.code, text_align="center")
+        debit_ref = xref(SHEET_TB, tb_row, 1)
+        credit_ref = xref(SHEET_TB, tb_row, 2)
+        worksheet.set(r, 3, f"={debit_ref}", format_type="accounting", text_align="right")
+        worksheet.set(r, 4, f"={credit_ref}", format_type="accounting", text_align="right")
+        if acc.account_type in ("revenue", "expense"):
+            worksheet.set(r, 5, f"={debit_ref}", format_type="accounting", text_align="right")
+            worksheet.set(r, 6, f"={credit_ref}", format_type="accounting", text_align="right")
+        else:
+            worksheet.set(r, 7, f"={debit_ref}", format_type="accounting", text_align="right")
+            worksheet.set(r, 8, f"={credit_ref}", format_type="accounting", text_align="right")
+        worksheet.style_row(r, BLUE["body"])
+        r += 1
+
+    totals_row = r
+    worksheet.set(r, 0, "Unadjusted totals", font_bold=True, text_align="right")
+    worksheet.merge(r, 0, 1, 3)
+    for col in range(3, worksheet.ncols):
+        letter = col_letter(col)
+        worksheet.set(r, col, f"=SUM({letter}6:{letter}{r})", format_type="currency",
+                      text_align="right", font_bold=True)
+    worksheet.style_row(r, BLUE["body"])
+    for col in range(worksheet.ncols):
+        worksheet.add_border(r, col, "top:thin")
+    r += 1
+
+    worksheet.set(r, 0, "Net Income", font_bold=True, text_align="right")
+    worksheet.merge(r, 0, 1, 3)
+    worksheet.set(r, 5, f"=MAX({net_income_ref},0)", format_type="accounting", text_align="right")
+    worksheet.set(r, 6, f"=MAX(-{net_income_ref},0)", format_type="accounting", text_align="right")
+    worksheet.set(r, 7, f"=MAX(-{net_income_ref},0)", format_type="accounting", text_align="right")
+    worksheet.set(r, 8, f"=MAX({net_income_ref},0)", format_type="accounting", text_align="right")
+    worksheet.style_row(r, BLUE["body"])
+    r += 1
+
+    worksheet.set(r, 0, "Final totals", font_bold=True, text_align="right")
+    worksheet.merge(r, 0, 1, 3)
+    for col in range(3, worksheet.ncols):
+        letter = col_letter(col)
+        worksheet.set(r, col, f"=SUM({letter}{totals_row + 1}:{letter}{r})",
+                      format_type="currency", text_align="right", font_bold=True)
+        worksheet.add_border(r, col, "top:thin;bottom:double")
+    worksheet.style_row(r, BLUE["title"])
+    for col in range(worksheet.ncols):
+        worksheet.add_border(r, col, "top:thin")
+    sheets.insert(sheets.index(inc), worksheet)
 
     # ================= BALANCE SHEET =================
     bs = SheetBuilder(SHEET_BS, [200, 125, 290, 125])
